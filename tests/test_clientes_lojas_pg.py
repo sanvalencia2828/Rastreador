@@ -13,14 +13,14 @@ from sqlalchemy.engine import make_url
 
 from app.core.cache import clear_response_cache
 from app.core.security import create_jwt_token
-from app.db.bootstrap import ARAPONGAS_CITY_SQL, CLIENTES_ATRASADO_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL
+from app.db.bootstrap import ARAPONGAS_CITY_SQL, CLIENTES_ATRASADO_DDL, CLIENTE_VISITAS_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL
 from app.main import app
 from app.routes import businesses, cities, clientes
 
 PG = os.environ.get("TEST_PG_URL")
 pytestmark = pytest.mark.skipif(not PG, reason="TEST_PG_URL no definido (Postgres desechable)")
 
-TABLES = "clientes, visits, business_status, estabelecimentos, cities, users"
+TABLES = "cliente_visitas, clientes, visits, business_status, estabelecimentos, cities, users"
 SETUP = [
     "CREATE EXTENSION IF NOT EXISTS postgis",
     """CREATE TABLE users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -37,6 +37,7 @@ SETUP = [
     CLIENTES_DDL,
     CLIENTES_VISITA_DIARIA_DDL,
     CLIENTES_ATRASADO_DDL,
+    CLIENTE_VISITAS_DDL,
 ]
 LAT, LON = -23.42, -51.93  # Maringá
 MARINGA_DB = "MaringÃ¡"  # como está en cities de producción (mojibake)

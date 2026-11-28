@@ -17,7 +17,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 from app.core.security import create_jwt_token
-from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL, TARJETA_ENTREGAS_DDL
+from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTE_VISITAS_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL, TARJETA_ENTREGAS_DDL
 from app.main import app
 from app.routes import planned_routes
 from app.routes import tarjetas as R
@@ -29,7 +29,7 @@ CONTACT = re.compile(r"telefone|telefono|\bddd|correio|correo|\bemail|e_mail|com
 LAT, LON = -23.4205, -51.9330  # centro de Maringá en cities.py
 HOY = "(NOW() AT TIME ZONE 'America/Sao_Paulo')::date"
 
-TABLES = "tarjeta_entregas, route_stops, routes, clientes, estabelecimentos"
+TABLES = "tarjeta_entregas, route_stops, routes, cliente_visitas, clientes, estabelecimentos"
 SETUP = [
     """CREATE TABLE IF NOT EXISTS users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         username VARCHAR(255) UNIQUE NOT NULL, password_hash VARCHAR(255) NOT NULL DEFAULT 'x')""",
@@ -51,6 +51,7 @@ SETUP = [
     CLIENTES_DDL,
     CLIENTES_VISITA_DIARIA_DDL,
     CLIENTES_ATRASADO_DDL,
+    CLIENTE_VISITAS_DDL,
     TARJETA_ENTREGAS_DDL,
 ]
 

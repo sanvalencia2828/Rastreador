@@ -161,6 +161,23 @@ ALTER TABLE clientes ADD COLUMN IF NOT EXISTS atrasado BOOLEAN NOT NULL DEFAULT 
 """
 
 
+# Same DDL as migrations/013_cliente_visitas.sql (a test keeps them identical).
+CLIENTE_VISITAS_DDL = """
+CREATE TABLE IF NOT EXISTS cliente_visitas (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cliente_id UUID NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    usuario UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    fecha_hora TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    nota VARCHAR(500),
+    resultado VARCHAR(20) NOT NULL DEFAULT 'visitado',
+    CONSTRAINT cliente_visitas_resultado_check CHECK (resultado IN ('visitado', 'pedido', 'cobrado', 'ausente'))
+);
+CREATE INDEX IF NOT EXISTS idx_cliente_visitas_usuario_fecha ON cliente_visitas(usuario, fecha_hora DESC);
+CREATE INDEX IF NOT EXISTS idx_cliente_visitas_cliente_fecha ON cliente_visitas(cliente_id, fecha_hora DESC);
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS ultima_visita TIMESTAMPTZ;
+"""
+
+
 def _ensure_clientes_schema() -> None:
     """Private per-user customer list; idempotent."""
     if not db_engine:
@@ -170,6 +187,7 @@ def _ensure_clientes_schema() -> None:
             conn.execute(text(CLIENTES_DDL))
             conn.execute(text(CLIENTES_VISITA_DIARIA_DDL))
             conn.execute(text(CLIENTES_ATRASADO_DDL))
+            conn.execute(text(CLIENTE_VISITAS_DDL))
     except Exception as e:
         print(f"Error initializing clientes table ({_err(e)})")
 
