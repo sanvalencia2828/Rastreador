@@ -154,4 +154,6 @@ def test_rules_in_sql_match_the_spec():
     assert "e.latitude IS NOT NULL AND e.longitude IS NOT NULL" in sql
     assert "t.resultado IN ('tarjeta_entregada', 'interesado', 'rechazo')" in sql
     assert "t.fecha > (NOW() AT TIME ZONE 'America/Sao_Paulo')::date - 7" in sql
-    assert "< 30" in sql and sql.count("CAST(:user_id AS uuid)") == 2
+    # entregas, clientes y lugares tarjeteados: los tres del propio usuario
+    assert "< 30" in sql and sql.count("CAST(:user_id AS uuid)") == 3
+    assert "FROM lugares_tarjeteados c WHERE c.usuario = CAST(:user_id AS uuid)" in sql

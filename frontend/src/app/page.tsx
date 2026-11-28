@@ -2,12 +2,14 @@
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import SearchBar from "./components/SearchBar";
 import StatusMessage from "./components/StatusMessage";
 import StopCard from "./components/StopCard";
 import type { Stop, Business } from "./types";
 import { authHeaders } from "./lib/auth";
 import { cargarClientes, pinesClientes, type Cliente } from "./lib/clientes";
+import { COLOR_LUGAR, cargarLugares, pinesLugares, type Lugar } from "./lib/lugares";
 
 const MapView = dynamic(() => import("./components/MapView"), { ssr: false });
 
@@ -21,9 +23,11 @@ export default function Home() {
   const [filter, setFilter] = useState<FilterType>("all");
   const abortRef = useRef<AbortController | null>(null);
   const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [lugares, setLugares] = useState<Lugar[]>([]);
 
   useEffect(() => {
     cargarClientes().then(setClientes);
+    cargarLugares().then(setLugares);
   }, []);
 
   const fetchBusinesses = useCallback(async (stopId: string, lat: number, lon: number) => {
@@ -99,7 +103,8 @@ export default function Home() {
   const mapBusinesses = useMemo(() => [
     ...filteredBusinesses.filter(b => b.origen !== "cliente").map(b => ({ lat: b.lat, lon: b.lon, nome_fantasia: b.nome_fantasia, distance_m: b.distance_m, status: b.status })),
     ...pinesClientes(clientes),
-  ], [filteredBusinesses, clientes]);
+    ...pinesLugares(lugares),
+  ], [filteredBusinesses, clientes, lugares]);
   const conUbicacion = clientes.filter(c => c.lat !== null).length;
 
   return (
@@ -151,6 +156,12 @@ export default function Home() {
             <p><span style={{ color: "#f59e0b", fontWeight: 500 }}>●</span> Nueva</p>
             <p><span style={{ color: "#22c55e", fontWeight: 500 }}>●</span> Visitada</p>
             <p><span style={{ color: "#8b5cf6", fontWeight: 500 }}>■</span> Cliente</p>
+            {lugares.length > 0 && (
+              <p>
+                <span style={{ color: COLOR_LUGAR.tf }}>▲</span> TF · <span style={{ color: COLOR_LUGAR.tt }}>▲</span> TT ·{" "}
+                <span style={{ color: COLOR_LUGAR.ambos }}>▲</span> ambos: <Link href="/lugares" style={{ color: "var(--accent)" }}>lugares tarjeteados</Link>
+              </p>
+            )}
           </div>
         </aside>
       </div>

@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: "/clientes/nuevo", label: "+ Cliente" },
   { href: "/routes", label: "🗺️ Rutas" },
   { href: "/tarjetas", label: "Tarjetas" },
+  { href: "/lugares", label: "Lugares" },
   { href: "/visits", label: "Visitas" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/reports", label: "Relatórios" },

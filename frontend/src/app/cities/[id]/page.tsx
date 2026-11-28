@@ -12,6 +12,7 @@ import StopCard from "../../components/StopCard";
 import type { Stop, Business, SavedRoute } from "../../types";
 import { authHeaders } from "../../lib/auth";
 import { cargarClientes, mismaCiudad, pinesClientes, type Cliente } from "../../lib/clientes";
+import { cargarLugares, pinesLugares, type Lugar } from "../../lib/lugares";
 
 const MapView = dynamic(() => import("../../components/MapView"), { ssr: false });
 
@@ -47,6 +48,7 @@ export default function CityPage({ params }: { params: Promise<{ id: string }> }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [todosClientes, setTodosClientes] = useState<Cliente[]>([]);
+  const [todosLugares, setTodosLugares] = useState<Lugar[]>([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -67,6 +69,7 @@ export default function CityPage({ params }: { params: Promise<{ id: string }> }
 
     loadCity();
     cargarClientes().then(c => { if (isMounted) setTodosClientes(c); });
+    cargarLugares().then(l => { if (isMounted) setTodosLugares(l); });
 
     const loadRoutes = async () => {
       try {
@@ -232,12 +235,14 @@ export default function CityPage({ params }: { params: Promise<{ id: string }> }
     client: allBusinesses.filter(b => b.status === "client").length,
   }), [allBusinesses]);
 
+  const lugaresCiudad = useMemo(() => (city ? todosLugares.filter(l => mismaCiudad(l.ciudad, city.name)) : []), [todosLugares, city]);
   const clientesCiudad = useMemo(() => (city ? todosClientes.filter(c => mismaCiudad(c.municipio, city.name)) : []), [todosClientes, city]);
   // los clientes propios van todos como pines aparte; los que trae near se omiten para no duplicarlos
   const mapBusinesses = useMemo(() => [
     ...filteredBusinesses.filter(b => b.origen !== "cliente").map(b => ({ lat: b.lat, lon: b.lon, nome_fantasia: b.nome_fantasia, distance_m: b.distance_m, status: b.status })),
     ...pinesClientes(clientesCiudad),
-  ], [filteredBusinesses, clientesCiudad]);
+    ...pinesLugares(lugaresCiudad),
+  ], [filteredBusinesses, clientesCiudad, lugaresCiudad]);
 
   const paramLatNum = paramLat ? parseFloat(paramLat) : NaN;
   const paramLonNum = paramLon ? parseFloat(paramLon) : NaN;

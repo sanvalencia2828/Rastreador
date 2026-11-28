@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { COLOR_LUGAR } from "../lib/lugares";
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 
@@ -53,16 +54,31 @@ const clienteNormalIcon = clienteIcon("#3b82f6", 16);
 const clienteDiarioIcon = clienteIcon("#06b6d4", 20);
 const clienteAtrasadoIcon = clienteIcon("#ef4444", 20);
 
+// Lugares tarjeteados (historial propio): triángulo; naranja = TF, rosa = TT, amarillo = los dos, gris = ninguno.
+function lugarIcon(color: string) {
+  return L.divIcon({
+    html: `<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><path d="M8 1 L15 15 L1 15 Z" fill="${color}" stroke="#0f0f0f" stroke-width="1.5"/></svg>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 10],
+    className: "",
+  });
+}
+const lugarTfIcon = lugarIcon(COLOR_LUGAR.tf);
+const lugarTtIcon = lugarIcon(COLOR_LUGAR.tt);
+const lugarAmbosIcon = lugarIcon(COLOR_LUGAR.ambos);
+const lugarNingunoIcon = lugarIcon(COLOR_LUGAR.ninguno);
+
 const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 interface MapStop { id: string; lat: number; lon: number; }
 interface MapBusiness {
   lat: number; lon: number; nome_fantasia: string; distance_m: number; status?: string;
-  origen?: "cliente" | "negocio"; visita_diaria?: boolean; atrasado?: boolean;
+  origen?: "cliente" | "negocio" | "lugar"; visita_diaria?: boolean; atrasado?: boolean; tf?: boolean; tt?: boolean;
 }
 interface MapViewProps { stops: MapStop[]; businesses: MapBusiness[]; center?: { lat: number; lon: number }; }
 
 function getIcon(b: MapBusiness) {
+  if (b.origen === "lugar") return b.tf && b.tt ? lugarAmbosIcon : b.tf ? lugarTfIcon : b.tt ? lugarTtIcon : lugarNingunoIcon;
   if (b.origen === "cliente") return b.atrasado ? clienteAtrasadoIcon : b.visita_diaria ? clienteDiarioIcon : clienteNormalIcon;
   const status = b.status;
   if (status === "client") return clientIcon;
@@ -108,8 +124,8 @@ export default function MapView({ stops, businesses, center }: MapViewProps) {
   useEffect(() => {
     businessesLayerRef.current.clearLayers();
     const map = mapRef.current;
-    const propios = businesses.filter(b => b.origen === "cliente");
-    // la primera vez que llegan clientes y no hay paradas ni centro pedido, encuadrarlos (si no, quedan fuera de vista)
+    const propios = businesses.filter(b => b.origen === "cliente" || b.origen === "lugar");
+    // la primera vez que llegan clientes o lugares tarjeteados y no hay paradas ni centro pedido, encuadrarlos (si no, quedan fuera de vista)
     if (map && sinParadas && !hayCentro && propios.length > 0 && !encuadradoRef.current) {
       encuadradoRef.current = true;
       map.fitBounds(L.latLngBounds(propios.map(b => [b.lat, b.lon] as [number, number])), { padding: [40, 40], maxZoom: 15 });
@@ -117,8 +133,10 @@ export default function MapView({ stops, businesses, center }: MapViewProps) {
     businesses.forEach(b => {
       const detalle = b.origen === "cliente"
         ? ["Cliente", b.atrasado && "atrasado", b.visita_diaria && "diario"].filter(Boolean).join(" · ")
-        : `${b.distance_m}m`;
-      L.marker([b.lat, b.lon], { icon: getIcon(b), zIndexOffset: b.origen === "cliente" ? 1000 : 0 })
+        : b.origen === "lugar"
+          ? ["Tarjeteado", b.tf && "TF", b.tt && "TT"].filter(Boolean).join(" · ")
+          : `${b.distance_m}m`;
+      L.marker([b.lat, b.lon], { icon: getIcon(b), zIndexOffset: b.origen === "cliente" ? 1000 : b.origen === "lugar" ? 500 : 0 })
         .bindPopup(`<b>${escapar(b.nome_fantasia || "")}</b><br>${detalle}`)
         .addTo(businessesLayerRef.current);
     });

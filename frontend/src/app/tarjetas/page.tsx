@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { apiFetch } from "../lib/auth";
 import StatusMessage from "../components/StatusMessage";
 
@@ -280,7 +281,8 @@ export default function TarjetasPage() {
       <header className="mb-4">
         <h1 className="text-xl font-semibold tracking-tight" style={{ color: "var(--fg)" }}>Ruta de tarjetas</h1>
         <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-          Negocios activos que todavía no tienen tu tarjeta, en un recorrido corto.
+          Negocios activos que todavía no tienen tu tarjeta, en un recorrido corto. No se proponen los que están a
+          menos de 30 m de un <Link href="/lugares" style={{ color: "var(--accent)" }}>lugar ya tarjeteado</Link>.
         </p>
         <div className="flex mt-3" style={{ gap: "8px" }}>
           {(["ruta", "resumen"] as const).map((v) => (
