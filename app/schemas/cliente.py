@@ -1,8 +1,10 @@
 """Schemas for creating and editing a customer."""
 
-from typing import Optional
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, field_validator, model_validator
 from typing_extensions import Annotated
 
 from cities import canonical_city
@@ -74,3 +76,23 @@ def _city(v):
     if name is None:
         raise ValueError("ciudad desconocida")
     return name
+
+
+class VisitaCreate(BaseModel):
+    """Visita a un cliente propio. id y fecha_hora los manda la app cuando reintenta sin red."""
+
+    id: Optional[uuid.UUID] = None  # mismo id en el reintento => no se duplica
+    nota: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]] = None
+    resultado: Literal["visitado", "pedido", "cobrado", "ausente"] = "visitado"
+    fecha_hora: Optional[AwareDatetime] = None  # la hora en que se marcó, no la del envío
+    quitar_atrasado: bool = True
+
+    @field_validator("fecha_hora")
+    @classmethod
+    def plausible(cls, v):
+        if v is None:
+            return v
+        now = datetime.now(timezone.utc)
+        if v > now + timedelta(minutes=10) or v < now - timedelta(days=30):
+            raise ValueError("fecha_hora fuera de rango (futuro o más de 30 días)")
+        return v

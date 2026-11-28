@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 
 from app.core.security import create_jwt_token
 from app.db import bootstrap
-from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL
+from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTE_VISITAS_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL
 from app.main import app
 from app.routes import cities, planned_routes
 
@@ -20,7 +20,7 @@ PG = os.environ.get("TEST_PG_URL")
 pytestmark = pytest.mark.skipif(not PG, reason="TEST_PG_URL no definido (Postgres desechable)")
 
 DDL = [
-    "DROP TABLE IF EXISTS route_stops, routes, clientes, cities, users CASCADE",
+    "DROP TABLE IF EXISTS route_stops, routes, cliente_visitas, clientes, cities, users CASCADE",
     """CREATE TABLE users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         username VARCHAR(255) UNIQUE NOT NULL, password_hash VARCHAR(255) NOT NULL DEFAULT 'x')""",
     """CREATE TABLE cities (id SERIAL PRIMARY KEY, name TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'PR',
@@ -33,6 +33,7 @@ DDL = [
     CLIENTES_DDL,
     CLIENTES_VISITA_DIARIA_DDL,
     CLIENTES_ATRASADO_DDL,
+    CLIENTE_VISITAS_DDL,
 ]
 
 

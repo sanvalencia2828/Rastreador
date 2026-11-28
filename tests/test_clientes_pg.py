@@ -19,7 +19,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 from app.core.security import create_jwt_token
-from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL
+from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTE_VISITAS_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL
 from app.main import app
 from app.routes import clientes
 
@@ -44,12 +44,13 @@ def pg():
         pytest.exit("TEST_PG_URL debe ser local y apuntar a una base cuyo nombre empiece por 'test'", returncode=2)
     engine = create_engine(PG)
     with engine.begin() as c:
-        c.execute(text("DROP TABLE IF EXISTS clientes CASCADE"))  # route_stops.cliente_id FK (bootstrap) would block it
+        c.execute(text("DROP TABLE IF EXISTS cliente_visitas, clientes CASCADE"))  # route_stops.cliente_id FK (bootstrap) would block it
         c.execute(text(USERS_DDL))
         c.execute(text("DELETE FROM users"))
         c.execute(text(CLIENTES_DDL))
         c.execute(text(CLIENTES_VISITA_DIARIA_DDL))
         c.execute(text(CLIENTES_ATRASADO_DDL))
+        c.execute(text(CLIENTE_VISITAS_DDL))
     yield engine
     engine.dispose()
 
@@ -104,7 +105,7 @@ def test_ddl_checks_reject_bad_rows_and_ddl_is_idempotent(pg):
 
 def test_ddl_upgrades_a_table_created_by_the_first_draft(pg):
     with pg.begin() as c:  # forma del primer borrador: sin coords_pair y sin 'manual'
-        c.execute(text("DROP TABLE clientes"))
+        c.execute(text("DROP TABLE cliente_visitas, clientes"))
         c.execute(text("""CREATE TABLE clientes (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID NOT NULL,
             external_id VARCHAR(64) NOT NULL, nombre_negocio TEXT, lat NUMERIC(10,7), lon NUMERIC(10,7),
             geocode_status VARCHAR(20) NOT NULL DEFAULT 'pendiente', geocode_source VARCHAR(20),

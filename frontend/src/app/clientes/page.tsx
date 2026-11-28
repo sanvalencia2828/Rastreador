@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import RegistrarVisita, { AvisoPendientes, useColaVisitas } from "../components/RegistrarVisita";
 import StatusMessage from "../components/StatusMessage";
 import { apiFetch, friendlyError } from "../lib/auth";
 import type { Cliente } from "../lib/clientes";
 import { coordsDeEnlace, enParana, type Coords } from "../lib/mapsLink";
+import { registrarVisita } from "../lib/visitasCola";
 
 type Filtro = "todos" | "diario" | "atrasado" | "sin";
 const FILTROS: { id: Filtro; label: string }[] = [
@@ -17,6 +19,8 @@ const FILTROS: { id: Filtro; label: string }[] = [
 const cumple = (c: Cliente, f: Filtro) =>
   f === "todos" || (f === "diario" && c.visita_diaria) || (f === "atrasado" && c.atrasado) || (f === "sin" && c.lat === null);
 const nombre = (c: Cliente) => c.nombre_negocio || c.nombre_cliente || "Sin nombre";
+const cuando = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 type Cambios = Partial<Pick<Cliente, "visita_diaria" | "atrasado" | "nombre_negocio" | "nota" | "lat" | "lon">>;
 
@@ -25,6 +29,15 @@ export default function ClientesPage() {
   const [error, setError] = useState<string | undefined>();
   const [q, setQ] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const { pendientes, enviar } = useColaVisitas();
+
+  /** Se ve al instante (y sin red); la cola la manda a la base, que quita "atrasado" y guarda la fecha. */
+  function visitar(id: string, v: { nota?: string; resultado: string }) {
+    registrarVisita(id, v);
+    const ahora = new Date().toISOString();
+    setClientes((prev) => prev?.map((c) => (c.id === id ? { ...c, atrasado: false, ultima_visita: ahora } : c)) ?? prev);
+    enviar();
+  }
 
   useEffect(() => {
     let vivo = true;
@@ -114,6 +127,7 @@ export default function ClientesPage() {
         ))}
       </div>
 
+      <AvisoPendientes n={pendientes} />
       {error && <StatusMessage type="error" message={error} />}
       {!error && clientes === null && <p className="text-xs" style={{ color: "var(--muted)" }}>Cargando clientes...</p>}
       {clientes !== null && visibles.length === 0 && (
@@ -124,7 +138,7 @@ export default function ClientesPage() {
 
       <ul className="flex flex-col gap-3">
         {visibles.map((c) => (
-          <ClienteCard key={c.id} c={c} guardar={guardar} />
+          <ClienteCard key={c.id} c={c} guardar={guardar} visitar={visitar} />
         ))}
       </ul>
     </main>
@@ -148,7 +162,11 @@ function Interruptor({ label, on, color, onTap }: { label: string; on: boolean; 
   );
 }
 
-function ClienteCard({ c, guardar }: { c: Cliente; guardar: (id: string, cambios: Cambios) => Promise<string | null> }) {
+function ClienteCard({ c, guardar, visitar }: {
+  c: Cliente;
+  guardar: (id: string, cambios: Cambios) => Promise<string | null>;
+  visitar: (id: string, v: { nota?: string; resultado: string }) => void;
+}) {
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [editando, setEditando] = useState(false);
@@ -195,6 +213,7 @@ function ClienteCard({ c, guardar }: { c: Cliente; guardar: (id: string, cambios
           </p>
           {c.nota && !editando && <p className="text-xs mt-1" style={{ color: "var(--fg-secondary)", overflowWrap: "anywhere" }}>{c.nota}</p>}
           {c.lat === null && <p className="text-xs mt-1 font-medium" style={{ color: "#f59e0b" }}>Sin ubicación</p>}
+          {c.ultima_visita && <p className="text-xs mt-1 font-medium" style={{ color: "#22c55e" }}>✓ Visitado {cuando(c.ultima_visita)}</p>}
         </div>
         <button onClick={() => setEditando((v) => !v)} className="text-xs flex-shrink-0" style={{ color: "var(--accent)", minHeight: "44px", padding: "0 6px" }} aria-expanded={editando}>
           {editando ? "Cerrar" : "Editar"}
@@ -205,6 +224,7 @@ function ClienteCard({ c, guardar }: { c: Cliente; guardar: (id: string, cambios
         <Interruptor label="Diario" on={c.visita_diaria} color="#06b6d4" onTap={() => !ocupado && enviar({ visita_diaria: !c.visita_diaria })} />
         <Interruptor label="Atrasado" on={c.atrasado} color="#ef4444" onTap={() => !ocupado && enviar({ atrasado: !c.atrasado })} />
       </div>
+      <RegistrarVisita onGuardar={(v) => visitar(c.id, v)} />
 
       {editando && (
         <form
