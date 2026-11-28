@@ -317,6 +317,39 @@ def _ensure_geocode_attempts_schema() -> None:
         print(f"Error initializing geocode attempts columns ({_err(e)})")
 
 
+# Same DDL as migrations/014_lugares_tarjeteados.sql (a test keeps them identical).
+LUGARES_TARJETEADOS_DDL = """
+CREATE TABLE IF NOT EXISTS lugares_tarjeteados (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    usuario UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    lat NUMERIC(10,7) NOT NULL,
+    lon NUMERIC(10,7) NOT NULL,
+    ciudad TEXT,
+    nota VARCHAR(500),
+    tf BOOLEAN NOT NULL DEFAULT FALSE,
+    tt BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_hora TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    client_uuid UUID,
+    CONSTRAINT lugares_tarjeteados_lat_range CHECK (lat BETWEEN -90 AND 90),
+    CONSTRAINT lugares_tarjeteados_lon_range CHECK (lon BETWEEN -180 AND 180),
+    CONSTRAINT lugares_tarjeteados_usuario_client_uuid_key UNIQUE (usuario, client_uuid)
+);
+CREATE INDEX IF NOT EXISTS idx_lugares_tarjeteados_usuario_fecha ON lugares_tarjeteados(usuario, fecha_hora DESC);
+CREATE INDEX IF NOT EXISTS idx_lugares_tarjeteados_usuario_lat ON lugares_tarjeteados(usuario, lat);
+"""
+
+
+def _ensure_lugares_tarjeteados_schema() -> None:
+    """Private per-user history of places where cards were left (app/routes/lugares.py); idempotent."""
+    if not db_engine:
+        return
+    try:
+        with db_engine.begin() as conn:
+            conn.execute(text(LUGARES_TARJETEADOS_DDL))
+    except Exception as e:
+        print(f"Error initializing lugares_tarjeteados table ({_err(e)})")
+
+
 def _ensure_tarjeta_entregas_schema() -> None:
     """Results of the business-card route (app/routes/tarjetas.py); idempotent."""
     if not db_engine:
@@ -488,6 +521,7 @@ def ensure_schema() -> None:
 
     _ensure_clientes_schema()  # needs users, created above
     _ensure_tarjeta_entregas_schema()  # needs users
+    _ensure_lugares_tarjeteados_schema()  # needs users
     _ensure_route_stops_cliente_id()  # needs clientes and route_stops
     _ensure_maringa_city()
     _ensure_city_list()

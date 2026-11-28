@@ -23,6 +23,7 @@ const BACKEND_PREFIXES = [
   "/api/stats",
   "/api/clientes",
   "/api/tarjetas",
+  "/api/lugares",
 ];
 
 const nextConfig = {

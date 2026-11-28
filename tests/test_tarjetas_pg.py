@@ -17,9 +17,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 from app.core.security import create_jwt_token
-from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTE_VISITAS_DDL, CLIENTES_DDL, CLIENTES_VISITA_DIARIA_DDL, TARJETA_ENTREGAS_DDL
+from app.db.bootstrap import CLIENTES_ATRASADO_DDL, CLIENTE_VISITAS_DDL, CLIENTES_DDL, LUGARES_TARJETEADOS_DDL, CLIENTES_VISITA_DIARIA_DDL, TARJETA_ENTREGAS_DDL
 from app.main import app
-from app.routes import planned_routes
+from app.routes import lugares, planned_routes
 from app.routes import tarjetas as R
 
 PG = os.environ.get("TEST_PG_URL")
@@ -29,7 +29,7 @@ CONTACT = re.compile(r"telefone|telefono|\bddd|correio|correo|\bemail|e_mail|com
 LAT, LON = -23.4205, -51.9330  # centro de Maringá en cities.py
 HOY = "(NOW() AT TIME ZONE 'America/Sao_Paulo')::date"
 
-TABLES = "tarjeta_entregas, route_stops, routes, cliente_visitas, clientes, estabelecimentos"
+TABLES = "lugares_tarjeteados, tarjeta_entregas, route_stops, routes, cliente_visitas, clientes, estabelecimentos"
 SETUP = [
     """CREATE TABLE IF NOT EXISTS users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         username VARCHAR(255) UNIQUE NOT NULL, password_hash VARCHAR(255) NOT NULL DEFAULT 'x')""",
@@ -53,6 +53,7 @@ SETUP = [
     CLIENTES_ATRASADO_DDL,
     CLIENTE_VISITAS_DDL,
     TARJETA_ENTREGAS_DDL,
+    LUGARES_TARJETEADOS_DDL,
 ]
 
 # (nombre, situacao, geocoded, lat, lon, municipio, tipo); cnpj = índice en 14 dígitos
@@ -92,6 +93,7 @@ def pg(monkeypatch):
                       {"c": f"{i:014d}", "n": nombre, "s": sit, "g": geo, "lat": lat, "lon": lon, "m": mun, "t": tipo})
     monkeypatch.setattr(R, "db_engine", engine)
     monkeypatch.setattr(planned_routes, "db_engine", engine)
+    monkeypatch.setattr(lugares, "db_engine", engine)
     monkeypatch.delenv("OSRM_URL", raising=False)
     yield engine
     with engine.begin() as c:
@@ -131,6 +133,16 @@ def test_only_active_geocoded_undelivered_businesses_away_from_clients(pg):
     (ruta,) = _ruta(h)
     assert sorted(_nombres(ruta)) == ["A_80M_DEL_CLIENTE", "OK_CERCA", "OK_LEJOS", "OK_TECH"]
     assert ruta["route_id"]
+
+
+def test_places_already_carded_are_excluded(pg):
+    # lugar tarjeteado a ~8 m de OK_CERCA: sale; OK_TECH está a ~220 m y sigue
+    _, h = _user(pg, "a")
+    assert client.post("/api/lugares", json={"lat": LAT + 0.00007, "lon": LON, "tf": True}, headers=h).status_code == 201
+    (ruta,) = _ruta(h)
+    assert "OK_CERCA" not in _nombres(ruta) and "OK_TECH" in _nombres(ruta)
+    _, otro = _user(pg, "b")  # el historial es privado: a otro usuario no le quita nada
+    assert "OK_CERCA" in _nombres(_ruta(otro)[0])
 
 
 def test_max_paradas_takes_the_nearest(pg):

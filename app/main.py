@@ -12,6 +12,7 @@ from app.routes import (
     clientes,
     daily_routes,
     geo,
+    lugares,
     planned_routes,
     tarjetas,
     visits,
@@ -49,5 +50,6 @@ app.include_router(daily_routes.router)
 app.include_router(cities.router)
 app.include_router(clientes.router)
 app.include_router(tarjetas.router)
+app.include_router(lugares.router)
 app.include_router(streets_routes.router)
 app.include_router(street_time_routes.router)

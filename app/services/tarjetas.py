@@ -58,6 +58,11 @@ LEJOS_DE_CLIENTE_SQL = f"""
     )
 """
 
+# A menos de RADIO_CLIENTE_M de un lugar donde el usuario ya dejó tarjetas (lugares_tarjeteados, historial
+# privado): no se vuelve a proponer. Misma caja + distancia equirectangular que con los clientes.
+LEJOS_DE_LUGAR_TARJETEADO_SQL = LEJOS_DE_CLIENTE_SQL.replace("FROM clientes c", "FROM lugares_tarjeteados c").replace(
+    "c.user_id =", "c.usuario =")
+
 CANDIDATOS_SQL = text(f"""
     SELECT e.id, e.cnpj_completo, e.nome_fantasia, e.descricao_tipo_logradouro, e.logradouro, e.numero,
            e.bairro, e.municipio, e.business_type,
@@ -68,6 +73,7 @@ CANDIDATOS_SQL = text(f"""
        AND (CAST(:cnae AS integer) IS NULL OR e.cnae_fiscal = CAST(:cnae AS integer))
        AND {SIN_ENTREGA_SQL}
        AND {LEJOS_DE_CLIENTE_SQL}
+       AND {LEJOS_DE_LUGAR_TARJETEADO_SQL}
      ORDER BY power(CAST(e.latitude AS float8) - CAST(:lat AS float8), 2)
               + power((CAST(e.longitude AS float8) - CAST(:lon AS float8)) * cos(radians(CAST(:lat AS float8))), 2),
               e.id
