@@ -4,6 +4,7 @@ import { apiFetch } from "../lib/auth";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
+import { RESULTADOS } from "../components/RegistrarVisita";
 
 interface Visit {
   id: string | number;
@@ -16,6 +17,16 @@ interface Visit {
   route_id: string | null;
   visited_at: string;
   street_name: string | null;
+}
+
+interface ClienteVisita {
+  id: string;
+  cliente_id: string;
+  nombre: string | null;
+  municipio: string | null;
+  fecha_hora: string;
+  nota: string | null;
+  resultado: string;
 }
 
 interface CityOption {
@@ -54,6 +65,7 @@ export default function VisitsPage() {
   const [selectedCityId, setSelectedCityId] = useState<string>("all");
   const [status, setStatus] = useState<Status>("loading");
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
+  const [clienteVisitas, setClienteVisitas] = useState<ClienteVisita[] | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -98,6 +110,19 @@ export default function VisitsPage() {
     if (selectedCityId !== "all" && cities.length === 0) return;
     loadVisits(selectedCityId);
   }, [selectedCityId, cities.length, loadVisits]);
+
+  // Visitas a los clientes propios (cliente_visitas), filtradas por el nombre de la ciudad elegida
+  const cityName = cities.find((c) => String(c.id) === selectedCityId)?.name;
+  useEffect(() => {
+    if (selectedCityId !== "all" && !cityName) return;
+    let vivo = true;
+    const q = cityName ? `&ciudad=${encodeURIComponent(cityName)}` : "";
+    apiFetch(`/api/clientes/visitas?limit=200${q}`)
+      .then((res) => (res.ok ? res.json() : []))
+      .catch(() => [])
+      .then((data) => vivo && setClienteVisitas(data));
+    return () => { vivo = false; };
+  }, [selectedCityId, cityName]);
 
   const grouped = useMemo(() => {
     const sorted = [...visits].sort((a, b) => b.visited_at.localeCompare(a.visited_at));
@@ -150,6 +175,31 @@ export default function VisitsPage() {
           ))}
         </select>
       </div>
+
+      {clienteVisitas && clienteVisitas.length > 0 && (
+        <section aria-labelledby="visitas-clientes" className="mb-6">
+          <h2 id="visitas-clientes" className="text-sm font-semibold mb-2" style={{ color: "var(--fg)" }}>
+            Visitas a clientes ({clienteVisitas.length})
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {clienteVisitas.map((v) => (
+              <li key={v.id} style={{ padding: "12px 14px", background: "var(--card)", border: "1px solid var(--border)", borderLeft: "3px solid #8b5cf6", borderRadius: "var(--radius)" }}>
+                <p className="text-sm font-medium" style={{ color: "var(--fg)", overflowWrap: "anywhere" }}>{v.nombre || "Cliente"}</p>
+                <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  <span style={{ color: "var(--accent)" }}>{formatDate(v.fecha_hora)} {formatTime(v.fecha_hora)}</span>
+                  {v.municipio && ` · ${v.municipio}`}
+                  {" · "}{RESULTADOS.find((r) => r.id === v.resultado)?.label ?? v.resultado}
+                </p>
+                {v.nota && <p className="text-xs mt-1" style={{ color: "var(--fg-secondary)", overflowWrap: "anywhere" }}>{v.nota}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(status === "success" || status === "empty") && (
+        <h2 className="text-sm font-semibold mb-2" style={{ color: "var(--fg)" }}>Visitas a negocios</h2>
+      )}
 
       {status === "error" && (
         <p className="text-sm" style={{ color: "var(--error)" }}>{errorMessage}</p>

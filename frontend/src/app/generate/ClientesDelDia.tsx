@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { apiFetch } from "../lib/auth";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import RegistrarVisita, { AvisoPendientes, useColaVisitas } from "../components/RegistrarVisita";
+import { apiFetch, getToken } from "../lib/auth";
 import { CIUDADES } from "../lib/ciudades";
-import { alternarVisitado, guardarRuta, hoy, leerCrudo, parsear, suscribir } from "../lib/visitados";
+import { alternarVisitado, guardarRuta, hoy, leerCrudo, marcarVisitado, parsear, sincronizar, suscribir } from "../lib/visitados";
+import { encolar, idsEnCola, registrarVisita } from "../lib/visitasCola";
 
 interface Stop {
   id: string;
@@ -66,6 +68,29 @@ export default function ClientesDelDia() {
   const hechas = result ? result.stops.filter((s) => visitados.has(s.id)).length : 0;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // "visitado" vive en la base (cliente_visitas); localStorage es la copia para ver la ruta sin red.
+  // Con la cola vacía se trae lo de hoy del servidor (lo marcado o desmarcado desde otro dispositivo).
+  const traerDeHoy = useCallback(async () => {
+    if (!getToken()) return;
+    try {
+      const res = await apiFetch(`/api/clientes/visitas?desde=${fecha}&limit=500`);
+      if (res.ok) sincronizar(fecha, await res.json(), idsEnCola());
+    } catch {
+      /* sin red: queda lo local */
+    }
+  }, [fecha]);
+  const { pendientes, enviar } = useColaVisitas(traerDeHoy);
+
+  const alternar = (id: string) => {
+    const borrar = alternarVisitado(fecha, id, visitados.has(id) ? undefined : registrarVisita(id));
+    if (borrar) encolar({ tipo: "borrar", id: borrar });
+    enviar();
+  };
+  const registrar = (id: string, v: { nota?: string; resultado: string }) => {
+    marcarVisitado(fecha, id, registrarVisita(id, v));
+    enviar();
+  };
 
   const usarUbicacion = () => {
     if (!navigator.geolocation) return setError("Este navegador no da la ubicación");
@@ -200,6 +225,7 @@ export default function ClientesDelDia() {
               </div>
             </div>
           )}
+          <AvisoPendientes n={pendientes} />
           <p className="text-sm" style={{ color: "var(--muted)" }}>
             {result.stops.length} paradas · {result.distance_km} km · salida {result.hora_salida} · fin aprox. {result.hora_fin}
           </p>
@@ -228,10 +254,11 @@ export default function ClientesDelDia() {
                     {s.atrasado && <span style={badge("color-mix(in srgb, var(--error) 15%, transparent)", "var(--error)")}>atrasado</span>}
                   </div>
                   <label className="flex items-center gap-3 mt-1 font-medium" style={{ minHeight: "48px", color: "var(--fg)" }}>
-                    <input type="checkbox" checked={visitados.has(s.id)} onChange={() => alternarVisitado(fecha, s.id)}
+                    <input type="checkbox" checked={visitados.has(s.id)} onChange={() => alternar(s.id)}
                       style={{ width: "24px", height: "24px", accentColor: "var(--accent)" }} />
                     visitado
                   </label>
+                  <RegistrarVisita onGuardar={(v) => registrar(s.id, v)} />
                   <a href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`} target="_blank" rel="noopener noreferrer"
                     className="flex items-center justify-center font-medium mt-1"
                     style={{ ...big, ...card, color: "var(--accent)", textDecoration: "none" }}>

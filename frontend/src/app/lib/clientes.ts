@@ -15,6 +15,7 @@ export interface Cliente {
   nota: string | null;
   visita_diaria: boolean;
   atrasado: boolean;
+  ultima_visita: string | null; // ISO; la pone el servidor al registrar una visita
 }
 
 /** [] sin sesión o si falla: los mapas públicos siguen funcionando sin clientes. */
