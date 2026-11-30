@@ -271,7 +271,11 @@ Los datos base provienen de la Receita Federal do Brasil (CNPJ) y se filtran por
 
 ## 📜 Licencia
 
-El proyecto se entrega con fines de investigación, análisis y desarrollo local. Verifica siempre los términos de uso de los datasets públicos antes de reutilizarlos fuera del contexto académico o de investigación.
+El código se publica bajo la licencia MIT (ver [`LICENSE`](LICENSE)). Los datos de la Receita Federal tienen sus propios términos de uso: verifícalos antes de reutilizarlos fuera de un contexto de investigación.
+
+## 🗺️ Roadmap
+
+Fases y tareas, con lo hecho y lo pendiente: [`ROADMAP.md`](ROADMAP.md).
 
 ## 🔎 Notas importantes
 
