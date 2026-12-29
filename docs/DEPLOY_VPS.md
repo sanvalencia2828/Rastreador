@@ -12,6 +12,7 @@ Archivos que se usan (todos en la raíz del repo):
 | `Caddyfile` | HTTPS automático y proxy hacia la API. |
 | `.env.prod.example` | Plantilla del `.env` del servidor (sin secretos reales). |
 | `scripts/backup_db.sh`, `scripts/restore_db.sh` | Respaldo y restauración de la base. |
+| `scripts/importar_desde_render.sh` | Copia una vez la base de Render a la del VPS (paso d0). |
 
 > **Cómo leer los comandos.** Los bloques que empiezan con `# en tu PC` se escriben en tu
 > computadora (PowerShell o Git Bash en Windows). Todo lo demás se escribe **en el servidor**,
@@ -220,6 +221,30 @@ Guarda una copia de estos secretos en tu gestor de contraseñas. **Nunca** subas
 
 ---
 
+## d0) Traer la base de Render (si tus datos están allí)
+
+Hazlo **antes** del paso d: el script necesita la base del VPS vacía, y la API crea sus tablas al
+arrancar. Copia todo (tu cuenta, clientes, visitas, tarjetas) y no toca la base de Render.
+
+1. En el panel de Render abre `rastreador-db`. Si la base gratis venció, Render solo la deja leer
+   si la pasas a un plan pago; hazlo, y cuando termines este paso la puedes borrar.
+2. En **Connections** copia la **External Database URL**. Lleva la contraseña: no la pegues en
+   ningún chat ni la guardes en un archivo.
+3. En el servidor:
+
+```bash
+cd ~/rastreador
+scripts/importar_desde_render.sh
+```
+
+Pega la URL cuando la pida (no se ve en pantalla). Al final muestra cuántos usuarios y clientes
+había en Render y cuántos quedaron en el VPS: deben coincidir. Si algo falla no carga nada a
+medias. La copia queda en `~/respaldos-render/` (guárdala también en tu PC).
+
+Como tu cuenta viene en la copia, en el paso e **no** crees otra: solo cierra el registro.
+
+---
+
 ## d) Levantar todo
 
 ```bash
@@ -248,7 +273,8 @@ La API crea o actualiza las tablas sola al arrancar, migraciones incluidas.
 
 ## e) Crear tu cuenta y cerrar el registro
 
-Crea tu usuario con `scripts/seed_demo_user.py` dentro del contenedor `api`. Con `read -s` la
+Si trajiste la base de Render (paso d0), tu cuenta ya existe: salta al cierre del registro.
+Si no, crea tu usuario con `scripts/seed_demo_user.py` dentro del contenedor `api`. Con `read -s` la
 contraseña no se ve en pantalla ni queda en el historial del shell (`-e DEMO_PASSWORD` sin `=`
 toma el valor de la variable, sin escribirlo en el comando):
 
@@ -492,10 +518,9 @@ del paso g bien en Vercel, clientes y negocios cargados, al menos un respaldo au
 **y una restauración de prueba exitosa**. Recomendado: usar el VPS unos días con Render todavía
 encendido como plan B.
 
-Si la base de Render tiene datos que quieres conservar, expórtalos antes de apagarla (con
-`pg_dump -Fc` desde tu PC usando la URL externa que da el panel de Render) y restáuralos con
-`scripts/restore_db.sh`. Si la versión de Postgres de Render es más nueva que la 15 del VPS,
-`pg_restore` puede rechazar el archivo; en ese caso exporta en SQL plano (`pg_dump` sin `-Fc`).
+Si la base de Render tiene datos que quieres conservar, cópialos antes con el paso d0
+(`scripts/importar_desde_render.sh`), que también funciona si Render usa un Postgres más nuevo
+que el 15 del VPS.
 
 ---
 
